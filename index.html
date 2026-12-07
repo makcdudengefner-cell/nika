@@ -23,12 +23,39 @@
 
         html, body {
             width: 100%;
+            width: 100vw;
             height: 100%;
+            height: 100vh;
             height: 100dvh;
             overflow: hidden;
+            position: fixed;
+            inset: 0;
             background-color: #0b0d24;
             font-family: 'Comfortaa', -apple-system, BlinkMacSystemFont, sans-serif;
-            touch-action: manipulation;
+            touch-action: none;
+        }
+
+        /* Холст во весь экран */
+        #stage {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        /* Слой интерфейса с учетом вырезов iPhone (safe-area) */
+        #ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
         }
 
         /* Холст во весь экран */
@@ -95,6 +122,8 @@
 
         .icon-btn {
             pointer-events: auto;
+            min-width: 44px;
+            min-height: 44px;
             width: 44px;
             height: 44px;
             border-radius: 50%;
@@ -172,10 +201,11 @@
         .magic-btn {
             pointer-events: auto;
             position: relative;
-            padding: 18px 34px;
+            min-height: 48px;
+            padding: 16px 30px;
             font-family: 'Comfortaa', sans-serif;
             font-weight: 700;
-            font-size: clamp(1rem, 3.5vw, 1.15rem);
+            font-size: clamp(0.95rem, 3.8vw, 1.15rem);
             color: #1c1333;
             background: linear-gradient(135deg, #ffe29f 0%, #ffa99f 50%, #ff719a 100%);
             border: none;
@@ -207,24 +237,25 @@
             align-items: center;
             text-align: center;
             width: 100%;
-            gap: 14px;
+            gap: 10px;
         }
 
         #subtitle-box {
-            max-width: 680px;
-            padding: 14px 24px;
-            border-radius: 24px;
-            background: rgba(14, 16, 42, 0.42);
+            width: min(92%, 680px);
+            padding: 12px 18px;
+            border-radius: 22px;
+            background: rgba(14, 16, 42, 0.52);
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.14);
             color: #fffaf0;
-            font-size: clamp(0.95rem, 3.2vw, 1.2rem);
-            line-height: 1.5;
-            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            font-size: clamp(0.86rem, 3.4vw, 1.15rem);
+            line-height: 1.45;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
             opacity: 0;
             transform: translateY(12px);
             transition: opacity 0.7s ease, transform 0.7s ease;
+            word-wrap: break-word;
         }
 
         #subtitle-box.visible {
@@ -233,11 +264,12 @@
         }
 
         #hint-pill {
-            font-size: clamp(0.78rem, 2.5vw, 0.88rem);
+            max-width: 92%;
+            font-size: clamp(0.75rem, 2.8vw, 0.88rem);
             color: #ffdba6;
-            background: rgba(255, 214, 153, 0.14);
-            border: 1px solid rgba(255, 214, 153, 0.3);
-            padding: 7px 16px;
+            background: rgba(255, 214, 153, 0.16);
+            border: 1px solid rgba(255, 214, 153, 0.32);
+            padding: 6px 14px;
             border-radius: 999px;
             opacity: 0;
             transform: scale(0.95);
@@ -258,9 +290,11 @@
         /* Финальные кнопки */
         #replay-controls {
             display: flex;
-            gap: 12px;
+            gap: 10px;
             flex-wrap: wrap;
             justify-content: center;
+            width: 100%;
+            max-width: 95%;
             opacity: 0;
             visibility: hidden;
             transform: translateY(15px);
@@ -275,24 +309,105 @@
 
         .secondary-btn {
             pointer-events: auto;
-            padding: 13px 24px;
+            min-height: 44px;
+            padding: 11px 20px;
             border-radius: 999px;
             border: 1px solid rgba(255, 226, 159, 0.45);
-            background: rgba(24, 28, 68, 0.65);
+            background: rgba(24, 28, 68, 0.72);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             color: #fff6e5;
             font-family: 'Comfortaa', sans-serif;
             font-weight: 600;
-            font-size: 0.92rem;
+            font-size: clamp(0.84rem, 3.2vw, 0.94rem);
             cursor: pointer;
             transition: all 0.25s ease;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
         }
+        // Размеры экрана, DPR и безопасная зона (Safe-Zone)
+        let width = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+        let height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        let layout = {};
 
-        .secondary-btn:hover {
-            background: rgba(255, 226, 159, 0.22);
-            transform: translateY(-2px);
+        function updateResponsiveLayout() {
+            const isPortrait = height > width;
+            const shortSide = Math.min(width, height);
+            const safeMarginX = width * 0.09; // минимум 9% отступ по бокам
+            const safeWidth = width - safeMarginX * 2;
+
+            // В портретном режиме поднимаем линию горизонта чуть выше,
+            // чтобы нижний блок субтитров и кнопок не перекрывал котиков
+            const waterY = isPortrait ? height * 0.63 : height * 0.71;
+            const hillTopY = isPortrait ? height * 0.665 : height * 0.75;
+
+            // Адаптивный масштаб котиков с гарантией вместимости в safeWidth
+            const catScale = clamp(shortSide / (isPortrait ? 430 : 500), 0.72, 1.32);
+
+            // Максимальное расхождение котиков от центра (никогда не выходят за safeMarginX)
+            const catHalfWidth = 34 * catScale;
+            const maxCatOffset = Math.min(
+                safeWidth * 0.5 - catHalfWidth,
+                isPortrait ? width * 0.26 : 185
+            );
+            const minCatOffset = 25 * catScale;
+
+            // Позиция и масштаб луны внутри безопасной зоны
+            const moonR = clamp(shortSide * 0.058, 18, 44);
+            const moonX = isPortrait ? width - safeMarginX - moonR * 1.1 : width * 0.82;
+            const moonY = isPortrait ? Math.max(84, height * 0.14) : Math.max(76, height * 0.19);
+
+            // Безопасная область для созвездия сердца и имени «Ника»
+            // Сердце имеет ширину ~32*scale и высоту ~30*scale
+            const topSafeY = isPortrait ? Math.max(76, height * 0.11) : Math.max(66, height * 0.11);
+            const bottomSafeY = hillTopY - 62 * catScale; // выше голов котиков
+            const availHeartHeight = Math.max(120, bottomSafeY - topSafeY);
+
+            const maxHeartScaleW = (safeWidth * 0.92) / 32;
+            const maxHeartScaleH = (availHeartHeight * 0.9) / 30;
+            const heartScale = clamp(Math.min(maxHeartScaleW, maxHeartScaleH), 3.6, 11.5);
+
+            const heartCenterX = width * 0.5;
+            const heartCenterY = topSafeY + availHeartHeight * 0.48;
+
+            layout = {
+                isPortrait,
+                shortSide,
+                safeMarginX,
+                safeWidth,
+                waterY,
+                hillTopY,
+                catScale,
+                maxCatOffset,
+                minCatOffset,
+                moonR,
+                moonX,
+                moonY,
+                heartScale,
+                heartCenterX,
+                heartCenterY
+            };
+        }
+
+        function resizeCanvas() {
+            const vv = window.visualViewport;
+            width = vv ? vv.width : window.innerWidth;
+            height = vv ? vv.height : window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            updateResponsiveLayout();
+            initBackgroundStars();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', resizeCanvas);
+            window.visualViewport.addEventListener('scroll', resizeCanvas);
         }
 
         .secondary-btn:active {
@@ -677,11 +792,12 @@
         // Инициализация фоновых звёзд
         function initBackgroundStars() {
             state.bgStars = [];
-            const count = Math.floor((width * height) / 7500);
+            const skyLimitY = layout.waterY || height * 0.68;
+            const count = Math.floor((width * skyLimitY) / 5800);
             for (let i = 0; i < count; i++) {
                 state.bgStars.push({
                     x: Math.random() * width,
-                    y: Math.random() * height * 0.72,
+                    y: Math.random() * skyLimitY,
                     r: Math.random() * 1.7 + 0.4,
                     phase: Math.random() * Math.PI * 2,
                     speed: Math.random() * 2 + 1,
@@ -819,7 +935,8 @@
 
         // Небо с плавным изменением палитры по ходу сюжета
         function drawSky(t) {
-            const grad = ctx.createLinearGradient(0, 0, 0, height * 0.78);
+            const skyHorizon = (layout.waterY || height * 0.7) + 30;
+            const grad = ctx.createLinearGradient(0, 0, 0, skyHorizon);
             // Тёплый магический переход от глубокого индиго к сияющему закатно-звёздному небу
             const warmth = clamp((t - 15) / 25, 0, 1);
             grad.addColorStop(0, '#090b22');
@@ -832,8 +949,8 @@
 
             // Мягкое северное/звёздное сияние
             const auroraGrad = ctx.createRadialGradient(
-                width * 0.5, height * 0.35, 10,
-                width * 0.5, height * 0.35, Math.max(width, height) * 0.65
+                width * 0.5, skyHorizon * 0.5, 10,
+                width * 0.5, skyHorizon * 0.5, Math.max(width, height) * 0.65
             );
             auroraGrad.addColorStop(0, 'rgba(255, 184, 140, 0.14)');
             auroraGrad.addColorStop(0.5, 'rgba(155, 114, 207, 0.08)');
@@ -844,10 +961,7 @@
 
         // Луна и её отражение
         function drawMoon(timeSec) {
-            const isPortrait = height > width;
-            const moonX = isPortrait ? width * 0.76 : width * 0.8;
-            const moonY = isPortrait ? height * 0.17 : height * 0.2;
-            const moonR = Math.min(width, height) * 0.065;
+            const { moonX, moonY, moonR } = layout;
 
             // Ореол луны
             const halo = ctx.createRadialGradient(moonX, moonY, moonR * 0.5, moonX, moonY, moonR * 4.2);
@@ -912,14 +1026,17 @@
 
         // Озеро и холмы (параллакс-пейзаж)
         function drawLandscape(timeSec, moonX) {
-            const waterY = height * 0.72;
+            const waterY = layout.waterY;
+            const hillTopY = layout.hillTopY;
 
             // Дальние горы
             ctx.fillStyle = '#19183b';
             ctx.beginPath();
             ctx.moveTo(0, waterY);
+            const mountainAmp = layout.isPortrait ? 24 : 38;
+            const mountainBase = layout.isPortrait ? 34 : 55;
             for (let x = 0; x <= width; x += 20) {
-                const h = Math.sin(x * 0.0045) * 38 + Math.cos(x * 0.011) * 18 + 55;
+                const h = Math.sin(x * 0.0045) * mountainAmp + Math.cos(x * 0.011) * (mountainAmp * 0.45) + mountainBase;
                 ctx.lineTo(x, waterY - h);
             }
             ctx.lineTo(width, waterY);
@@ -936,9 +1053,9 @@
 
             // Лунная дорожка на воде
             for (let i = 0; i < 14; i++) {
-                const ry = waterY + 8 + i * ((height - waterY) / 15);
-                const wave = Math.sin(timeSec * 2.2 + i * 0.9) * (12 + i * 1.4);
-                const rw = 26 + i * 4.5;
+                const ry = waterY + 6 + i * ((height - waterY) / 15);
+                const wave = Math.sin(timeSec * 2.2 + i * 0.9) * (10 + i * 1.2);
+                const rw = 22 + i * 3.8;
                 ctx.fillStyle = `rgba(255, 232, 185, ${0.22 - i * 0.012})`;
                 ctx.beginPath();
                 ctx.ellipse(moonX + wave, ry, rw, 2.2, 0, 0, Math.PI * 2);
@@ -946,7 +1063,6 @@
             }
 
             // Передний уютный холм (травяной берег, где сидят персонажи)
-            const hillTopY = height * 0.76;
             const hillGrad = ctx.createLinearGradient(0, hillTopY - 20, 0, height);
             hillGrad.addColorStop(0, '#141736');
             hillGrad.addColorStop(1, '#08091a');
@@ -1170,10 +1286,9 @@
             const heartProgress = clamp((sceneElapsed - 30) / 5.5, 0, 1);
             if (heartProgress <= 0) return;
 
-            const isPortrait = height > width;
-            const cx = width * 0.5;
-            const cy = isPortrait ? height * 0.36 : height * 0.34;
-            const heartScale = Math.min(width, height) * (isPortrait ? 0.0155 : 0.0145);
+            const cx = layout.heartCenterX;
+            const cy = layout.heartCenterY;
+            const heartScale = layout.heartScale;
 
             const pts = buildHeartPoints(cx, cy, heartScale);
             const visibleCount = Math.floor(pts.length * easeInOutCubic(heartProgress));
@@ -1213,36 +1328,44 @@
             const nameAlpha = clamp((sceneElapsed - 38.5) / 2.5, 0, 1);
             if (nameAlpha > 0) {
                 const pulseScale = 1 + Math.sin(timeSec * 2.4) * 0.025;
-                ctx.translate(cx, cy + heartScale * 1.2);
+                ctx.translate(cx, cy + heartScale * 1.1);
                 ctx.scale(pulseScale, pulseScale);
                 ctx.globalAlpha = easeInOutCubic(nameAlpha);
 
                 // Мягкое розово-золотое облако свечения за именем
-                const textGlow = ctx.createRadialGradient(0, 0, 5, 0, 0, heartScale * 13);
-                textGlow.addColorStop(0, 'rgba(255, 165, 185, 0.35)');
+                const glowR = heartScale * 12;
+                const textGlow = ctx.createRadialGradient(0, 0, 5, 0, 0, glowR);
+                textGlow.addColorStop(0, 'rgba(255, 165, 185, 0.38)');
                 textGlow.addColorStop(1, 'rgba(255, 165, 185, 0)');
                 ctx.fillStyle = textGlow;
                 ctx.beginPath();
-                ctx.arc(0, 0, heartScale * 13, 0, Math.PI * 2);
+                ctx.arc(0, 0, glowR, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Надпись НИКА
-                const fontSize = Math.round(Math.min(width, height) * (isPortrait ? 0.115 : 0.095));
+                // Динамический подбор размера шрифта имени «Ника», чтобы оно гарантированно вписывалось внутрь сердца
+                const maxInnerWidth = heartScale * 18;
+                let fontSize = Math.round(heartScale * 8.2);
                 ctx.font = `700 ${fontSize}px 'Caveat', cursive`;
+                const measuredWidth = ctx.measureText('Ника').width;
+                if (measuredWidth > maxInnerWidth) {
+                    fontSize = Math.floor(fontSize * (maxInnerWidth / measuredWidth));
+                    ctx.font = `700 ${fontSize}px 'Caveat', cursive`;
+                }
+
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
 
                 ctx.shadowColor = '#ff758f';
                 ctx.shadowBlur = 24;
                 ctx.fillStyle = '#fffdf7';
-                ctx.fillText('Ника', 0, -4);
+                ctx.fillText('Ника', 0, -2);
 
                 // Маленькая корона / звёздочка над именем
-                const crownY = -fontSize * 0.62;
+                const crownY = -fontSize * 0.64;
                 ctx.fillStyle = '#ffd166';
                 ctx.shadowColor = '#ffd166';
                 ctx.shadowBlur = 15;
-                ctx.font = `${Math.round(fontSize * 0.38)}px sans-serif`;
+                ctx.font = `${Math.round(fontSize * 0.36)}px sans-serif`;
                 ctx.fillText('✦ ✨ ✦', 0, crownY);
             }
 
@@ -1416,10 +1539,12 @@
             if (state.started && ((elapsed > 20 && elapsed < 31) || elapsed > 39)) {
                 if (timeSec - lastLanternAutoTime > 1.35) {
                     lastLanternAutoTime = timeSec;
-                    spawnLantern(
-                        width * (0.25 + Math.random() * 0.5),
-                        height * 0.72
-                    );
+            // Автоматический запуск фонариков в сцене 2 и финале внутри безопасной ширины
+            if (state.started && ((elapsed > 20 && elapsed < 31) || elapsed > 39)) {
+                if (timeSec - lastLanternAutoTime > 1.35) {
+                    lastLanternAutoTime = timeSec;
+                    const spawnX = layout.safeMarginX + Math.random() * layout.safeWidth;
+                    spawnLantern(spawnX, layout.waterY);
                 }
             }
 
@@ -1441,18 +1566,16 @@
             // 5. Горы, озеро и холм
             drawLandscape(timeSec, moonX);
 
-            // 6. Анимация двух милых котиков на холме
-            const hillCenterY = height * 0.76 - 2;
-            const catScale = clamp(Math.min(width, height) / 480, 0.85, 1.35);
+            // 6. Анимация двух милых котиков на холме с адаптивной дистанцией
+            const hillCenterY = layout.hillTopY - 2;
+            const catScale = layout.catScale;
 
             // Движение котиков навстречу друг другу в сцене 1 (с 9.5 до 20 сек)
             const meetProgress = state.started
                 ? easeInOutCubic(clamp((elapsed - 8.5) / 10, 0, 1))
                 : 0;
 
-            const maxOffset = Math.min(width * 0.28, 170);
-            const minOffset = 26 * catScale;
-            const currentOffset = lerp(maxOffset, minOffset, meetProgress);
+            const currentOffset = lerp(layout.maxCatOffset, layout.minCatOffset, meetProgress);
 
             const isHappyCats = elapsed > 18.5;
 
@@ -1536,10 +1659,8 @@
         lanternBtn.addEventListener('click', () => {
             audio.playSparkleChime(0.3);
             for (let i = 0; i < 3; i++) {
-                spawnLantern(
-                    width * (0.3 + Math.random() * 0.4),
-                    height * 0.74
-                );
+                const spawnX = layout.safeMarginX + Math.random() * layout.safeWidth;
+                spawnLantern(spawnX, layout.waterY + 10);
             }
         });
 
