@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Волшебная история для Ники ✨</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Comfortaa:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Базовый сброс и защита от выделения/зума на мобильных устройствах */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: #0b0d24;
+            font-family: 'Comfortaa', -apple-system, BlinkMacSystemFont, sans-serif;
+            touch-action: manipulation;
+        }
+
+        /* Холст во весь экран */
+        #stage {
+            display: block;
+            width: 100%;
+            height: 100%;
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+        }
+
+        /* Слой интерфейса с учетом вырезов iPhone (safe-area) */
+        #ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+        }
+
+        /* Верхняя панель: индикатор сцен и кнопка звука */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+
+        .scene-dots {
+            display: flex;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 0.8s ease;
+            background: rgba(15, 18, 45, 0.35);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .scene-dots.visible {
+            opacity: 1;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.25);
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .dot.active {
+            width: 22px;
+            border-radius: 999px;
+            background: #ffd180;
+            box-shadow: 0 0 10px rgba(255, 209, 128, 0.8);
+        }
+
+        .icon-btn {
+            pointer-events: auto;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(18, 22, 54, 0.45);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #fff6e5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.2s ease, background 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        .icon-btn:hover {
+            background: rgba(35, 42, 92, 0.65);
+            box-shadow: 0 0 18px rgba(255, 209, 128, 0.35);
+        }
+
+        /* Стартовый экран */
+        #start-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            background: radial-gradient(circle at 50% 45%, rgba(28, 24, 66, 0.55) 0%, rgba(10, 12, 32, 0.82) 100%);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            transition: opacity 1s ease, visibility 1s ease;
+        }
+
+        #start-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .start-badge {
+            font-size: clamp(0.8rem, 2.5vw, 0.95rem);
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: #ffd699;
+            margin-bottom: 12px;
+            opacity: 0.9;
+        }
+
+        .start-title {
+            font-family: 'Caveat', cursive;
+            font-size: clamp(2.8rem, 9vw, 4.8rem);
+            line-height: 1.05;
+            color: #ffffff;
+            text-shadow: 0 0 25px rgba(255, 198, 130, 0.65), 0 4px 12px rgba(0, 0, 0, 0.4);
+            margin-bottom: 14px;
+        }
+
+        .start-sub {
+            font-size: clamp(0.92rem, 3vw, 1.1rem);
+            color: rgba(235, 238, 255, 0.85);
+            max-width: 420px;
+            line-height: 1.55;
+            margin-bottom: 34px;
+        }
+
+        .magic-btn {
+            pointer-events: auto;
+            position: relative;
+            padding: 18px 34px;
+            font-family: 'Comfortaa', sans-serif;
+            font-weight: 700;
+            font-size: clamp(1rem, 3.5vw, 1.15rem);
+            color: #1c1333;
+            background: linear-gradient(135deg, #ffe29f 0%, #ffa99f 50%, #ff719a 100%);
+            border: none;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(255, 138, 155, 0.45), 0 0 0 4px rgba(255, 226, 159, 0.2);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+            animation: pulseGlow 2.6s infinite ease-in-out;
+        }
+
+        .magic-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 14px 36px rgba(255, 138, 155, 0.65), 0 0 0 6px rgba(255, 226, 159, 0.3);
+        }
+
+        .magic-btn:active {
+            transform: scale(0.96);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 10px 28px rgba(255, 138, 155, 0.42), 0 0 0 4px rgba(255, 226, 159, 0.18); }
+            50% { box-shadow: 0 14px 38px rgba(255, 168, 155, 0.68), 0 0 0 8px rgba(255, 226, 159, 0.32); }
+        }
+
+        /* Область субтитров и интерактивных подсказок */
+        .bottom-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            width: 100%;
+            gap: 14px;
+        }
+
+        #subtitle-box {
+            max-width: 680px;
+            padding: 14px 24px;
+            border-radius: 24px;
+            background: rgba(14, 16, 42, 0.42);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: #fffaf0;
+            font-size: clamp(0.95rem, 3.2vw, 1.2rem);
+            line-height: 1.5;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+            opacity: 0;
+            transform: translateY(12px);
+            transition: opacity 0.7s ease, transform 0.7s ease;
+        }
+
+        #subtitle-box.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #hint-pill {
+            font-size: clamp(0.78rem, 2.5vw, 0.88rem);
+            color: #ffdba6;
+            background: rgba(255, 214, 153, 0.14);
+            border: 1px solid rgba(255, 214, 153, 0.3);
+            padding: 7px 16px;
+            border-radius: 999px;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        #hint-pill.visible {
+            opacity: 1;
+            transform: scale(1);
+            animation: floatHint 2.2s infinite ease-in-out;
+        }
+
+        @keyframes floatHint {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        /* Финальные кнопки */
+        #replay-controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(15px);
+            transition: all 0.8s ease;
+        }
+
+        #replay-controls.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        .secondary-btn {
+            pointer-events: auto;
+            padding: 13px 24px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 226, 159, 0.45);
+            background: rgba(24, 28, 68, 0.65);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #fff6e5;
+            font-family: 'Comfortaa', sans-serif;
+            font-weight: 600;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .secondary-btn:hover {
+            background: rgba(255, 226, 159, 0.22);
+            transform: translateY(-2px);
+        }
+
+        .secondary-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Основной Canvas для 60fps графики -->
+    <canvas id="stage"></canvas>
+
+    <!-- Стартовый экран (разблокирует Web Audio API на iOS/Android) -->
+    <div id="start-screen">
+        <div class="start-badge">✦ Маленькая сказка ✦</div>
+        <h1 class="start-title">Звёздная ночь для Ники</h1>
+        <p class="start-sub">Включи звук, укройся поуютнее и коснись экрана, чтобы зажечь звёзды в этой тёплой истории</p>
+        <button id="start-btn" class="magic-btn">Смотреть мультик для Ники ✨</button>
+    </div>
+
+    <!-- Интерфейс поверх мультфильма -->
+    <div id="ui-layer">
+        <div class="top-bar">
+            <div id="scene-dots" class="scene-dots" aria-hidden="true">
+                <span class="dot active"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+                <span class="dot"></span>
+            </div>
+            <button id="sound-toggle" class="icon-btn" title="Включить или выключить музыку" aria-label="Звук">
+                <!-- Иконка звука SVG -->
+                <svg id="sound-icon-on" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="sound-icon-off" style="display:none;" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+        </div>
+
+        <div class="bottom-area">
+            <div id="hint-pill">✨ Нажми на небо, чтобы зажечь звёзды ✨</div>
+            <div id="subtitle-box"></div>
+            <div id="replay-controls">
+                <button id="replay-btn" class="secondary-btn">Посмотреть ещё раз ↻</button>
+                <button id="lantern-btn" class="secondary-btn">Запустить фонарик 🏮</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. ПРОЦЕДУРНЫЙ МУЗЫКАЛЬНЫЙ СИНТЕЗАТОР (Web Audio API)
+         * Нежная музыкальная шкатулка + тёплый эмбиент-пэд + звуки перезвона
+         * ============================================================================
+         */
+        class MagicAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.delayNode = null;
+                this.isMuted = false;
+                this.isPlaying = false;
+                this.stepIndex = 0;
+                this.timerId = null;
+
+                // Нежная лирическая мелодия в ля-мажоре / фа-диез миноре (частоты в Гц)
+                // Формат: [нота шкатулки, нота баса/пэда (опционально)]
+                this.melodySequence = [
+                    { note: 659.25, pad: 220.00 }, // E5 + A3
+                    { note: 830.61, pad: null },   // G#5
+                    { note: 987.77, pad: null },   // B5
+                    { note: 880.00, pad: null },   // A5
+                    { note: 739.99, pad: 185.00 }, // F#5 + F#3
+                    { note: 880.00, pad: null },   // A5
+                    { note: 659.25, pad: null },   // E5
+                    { note: 0,      pad: null },   // пауза
+
+                    { note: 587.33, pad: 146.83 }, // D5 + D3
+                    { note: 739.99, pad: null },   // F#5
+                    { note: 880.00, pad: null },   // A5
+                    { note: 987.77, pad: null },   // B5
+                    { note: 830.61, pad: 164.81 }, // G#5 + E3
+                    { note: 659.25, pad: null },   // E5
+                    { note: 587.33, pad: null },   // D5
+                    { note: 493.88, pad: null },   // B4
+
+                    { note: 554.37, pad: 220.00 }, // C#5 + A3
+                    { note: 659.25, pad: null },   // E5
+                    { note: 880.00, pad: null },   // A5
+                    { note: 1108.73, pad: null },  // C#6
+                    { note: 987.77, pad: 185.00 }, // B5 + F#3
+                    { note: 880.00, pad: null },   // A5
+                    { note: 739.99, pad: null },   // F#5
+                    { note: 659.25, pad: null },   // E5
+
+                    { note: 587.33, pad: 146.83 }, // D5 + D3
+                    { note: 659.25, pad: null },   // E5
+                    { note: 739.99, pad: null },   // F#5
+                    { note: 830.61, pad: 164.81 }, // G#5 + E3
+                    { note: 880.00, pad: 220.00 }, // A5 + A3
+                    { note: 0,      pad: null },
+                    { note: 0,      pad: null },
+                    { note: 0,      pad: null }
+                ];
+
+                // Пентатоника для случайного перезвона при касании экрана
+                this.chimeScale = [659.25, 739.99, 880.00, 987.77, 1108.73, 1318.51, 1479.98];
+            }
+
+            init() {
+                if (this.ctx) {
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                    return;
+                }
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.value = 0.55;
+                this.masterGain.connect(this.ctx.destination);
+
+                // Мягкое эхо (Delay + Feedback) для сказочного пространства
+                this.delayNode = this.ctx.createDelay();
+                this.delayNode.delayTime.value = 0.42;
+
+                const feedback = this.ctx.createGain();
+                feedback.gain.value = 0.36;
+
+                const delayFilter = this.ctx.createBiquadFilter();
+                delayFilter.type = 'lowpass';
+                delayFilter.frequency.value = 1800;
+
+                this.delayNode.connect(delayFilter);
+                delayFilter.connect(feedback);
+                feedback.connect(this.delayNode);
+                delayFilter.connect(this.masterGain);
+
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            startMusic() {
+                this.init();
+                if (this.isPlaying) return;
+                this.isPlaying = true;
+                this.stepIndex = 0;
+
+                const playStep = () => {
+                    if (!this.isPlaying) return;
+                    if (!this.isMuted && this.ctx && this.ctx.state === 'running') {
+                        const item = this.melodySequence[this.stepIndex % this.melodySequence.length];
+                        if (item.note > 0) {
+                            this.playMusicBoxNote(item.note, 0.14, 1.8);
+                        }
+                        if (item.pad) {
+                            this.playWarmPad(item.pad, 0.08, 3.2);
+                        }
+                    }
+                    this.stepIndex++;
+                    this.timerId = setTimeout(playStep, 520);
+                };
+
+                playStep();
+            }
+
+            // Звук хрустальной музыкальной шкатулки
+            playMusicBoxNote(freq, volume = 0.15, duration = 1.6) {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const overtone = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+
+                // Лёгкий обертон на октаву выше для эффекта колокольчика
+                overtone.type = 'triangle';
+                overtone.frequency.setValueAtTime(freq * 2, now);
+                const overtoneGain = this.ctx.createGain();
+                overtoneGain.gain.setValueAtTime(0.18, now);
+                overtoneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(volume, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc.connect(gain);
+                overtone.connect(overtoneGain);
+                overtoneGain.connect(gain);
+
+                gain.connect(this.masterGain);
+                gain.connect(this.delayNode);
+
+                osc.start(now);
+                overtone.start(now);
+                osc.stop(now + duration + 0.05);
+                overtone.stop(now + duration + 0.05);
+            }
+
+            // Мягкий обволакивающий пэд
+            playWarmPad(freq, volume = 0.08, duration = 3.0) {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(freq, now);
+
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(freq * 1.5, now); // квинта
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(650, now);
+
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(volume, now + 0.8);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc1.connect(filter);
+                osc2.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+
+                osc1.start(now);
+                osc2.start(now);
+                osc1.stop(now + duration + 0.1);
+                osc2.stop(now + duration + 0.1);
+            }
+
+            // Волшебный перезвон при клике/тапе
+            playSparkleChime(normalizedY = 0.5) {
+                if (!this.ctx || this.isMuted) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+
+                const idx = Math.floor((1 - Math.min(1, Math.max(0, normalizedY))) * (this.chimeScale.length - 1));
+                const freq = this.chimeScale[idx] || 880;
+                this.playMusicBoxNote(freq, 0.16, 1.4);
+                setTimeout(() => {
+                    this.playMusicBoxNote(freq * 1.25, 0.09, 1.2);
+                }, 70);
+            }
+
+            // Аккорд перехода между сценами
+            playSceneTransition() {
+                if (!this.ctx || this.isMuted) return;
+                const chord = [554.37, 659.25, 880.00, 1108.73];
+                chord.forEach((f, i) => {
+                    setTimeout(() => this.playMusicBoxNote(f, 0.11, 2.2), i * 95);
+                });
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.masterGain && this.ctx) {
+                    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.55, this.ctx.currentTime, 0.1);
+                }
+                return this.isMuted;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 2. ГЛАВНЫЙ ДВИЖОК МУЛЬТФИЛЬМА (HTML5 Canvas 60fps + Retina DPR)
+         * ============================================================================
+         */
+        const canvas = document.getElementById('stage');
+        const ctx = canvas.getContext('2d');
+        const audio = new MagicAudioEngine();
+
+        // UI элементы
+        const startScreen = document.getElementById('start-screen');
+        const startBtn = document.getElementById('start-btn');
+        const soundToggle = document.getElementById('sound-toggle');
+        const soundIconOn = document.getElementById('sound-icon-on');
+        const soundIconOff = document.getElementById('sound-icon-off');
+        const subtitleBox = document.getElementById('subtitle-box');
+        const hintPill = document.getElementById('hint-pill');
+        const sceneDotsContainer = document.getElementById('scene-dots');
+        const dots = document.querySelectorAll('.dot');
+        const replayControls = document.getElementById('replay-controls');
+        const replayBtn = document.getElementById('replay-btn');
+        const lanternBtn = document.getElementById('lantern-btn');
+
+        // Размеры экрана и DPR
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            initBackgroundStars();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Состояние мультфильма
+        const state = {
+            started: false,
+            startTime: 0,
+            elapsed: 0,
+            currentScene: 0,
+            lastSubtitle: '',
+            interactiveStars: [],
+            clickParticles: [],
+            shootingStars: [],
+            fireflies: [],
+            lanterns: [],
+            petals: [],
+            bgStars: [],
+            heartStars: [],
+            nameStars: [],
+            pointerX: width * 0.5,
+            pointerY: height * 0.5
+        };
+
+        // Сценарий мультфильма (тайминги в секундах)
+        // Общая длительность ~46 секунд, затем бесконечный интерактивный финал
+        const SCENES = [
+            {
+                id: 0,
+                start: 0,
+                end: 9.5,
+                subtitle: "Однажды тихим звёздным вечером в волшебном лесу проснулось маленькое чудо...",
+                hint: "✨ Коснись неба, чтобы зажечь новые звёзды"
+            },
+            {
+                id: 1,
+                start: 9.5,
+                end: 20,
+                subtitle: "Два пушистых звёздных котика отправились навстречу друг другу по лунной тропинке",
+                hint: "💫 Погладь котиков или рассыпь искорки по экрану"
+            },
+            {
+                id: 2,
+                start: 20,
+                end: 30,
+                subtitle: "Вместе они выпустили в небо тёплые огоньки желаний, освещающие весь мир",
+                hint: "🏮 Нажимай на небо, чтобы запустить ещё фонарики"
+            },
+            {
+                id: 3,
+                start: 30,
+                end: 39,
+                subtitle: "И тогда все звёзды на небе сложились в сияющее сердце...",
+                hint: "💖 Звёзды светят ярче от твоих прикосновений"
+            },
+            {
+                id: 4,
+                start: 39,
+                end: 99999,
+                subtitle: "Для самой прекрасной, светлой и неповторимой Ники ✨ Пусть мечты сбываются!",
+                hint: ""
+            }
+        ];
+
+        // Вспомогательные математические функции
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+        const easeInOutCubic = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+        // Инициализация фоновых звёзд
+        function initBackgroundStars() {
+            state.bgStars = [];
+            const count = Math.floor((width * height) / 7500);
+            for (let i = 0; i < count; i++) {
+                state.bgStars.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height * 0.72,
+                    r: Math.random() * 1.7 + 0.4,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 2 + 1,
+                    hue: Math.random() > 0.7 ? 42 : 210
+                });
+            }
+        }
+
+        // Инициализация светлячков и лепестков
+        function initAmbientEntities() {
+            state.fireflies = [];
+            for (let i = 0; i < 28; i++) {
+                state.fireflies.push({
+                    x: Math.random() * width,
+                    y: height * (0.45 + Math.random() * 0.45),
+                    vx: (Math.random() - 0.5) * 0.4,
+                    vy: (Math.random() - 0.5) * 0.3,
+                    r: Math.random() * 2.5 + 1.5,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            state.petals = [];
+            for (let i = 0; i < 22; i++) {
+                state.petals.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 4 + 3,
+                    speedY: Math.random() * 0.55 + 0.25,
+                    swayAmp: Math.random() * 1.2 + 0.5,
+                    phase: Math.random() * Math.PI * 2,
+                    rot: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        // Генерация точек для созвездия Сердца
+        function buildHeartPoints(cx, cy, scale) {
+            const pts = [];
+            const steps = 36;
+            for (let i = 0; i < steps; i++) {
+                const t = (i / steps) * Math.PI * 2;
+                const x = 16 * Math.pow(Math.sin(t), 3);
+                const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                pts.push({
+                    x: cx + x * scale,
+                    y: cy + y * scale,
+                    size: (i % 3 === 0) ? 3.2 : 2.0,
+                    phase: i * 0.4
+                });
+            }
+            return pts;
+        }
+
+        // Запуск падающей звезды
+        function spawnShootingStar() {
+            state.shootingStars.push({
+                x: Math.random() * width * 0.85,
+                y: Math.random() * height * 0.32,
+                vx: 6 + Math.random() * 5,
+                vy: 3 + Math.random() * 2.5,
+                life: 1.0,
+                len: 75 + Math.random() * 55
+            });
+        }
+
+        // Запуск небесного фонарика
+        function spawnLantern(x, y) {
+            state.lanterns.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 0.45,
+                vy: -(0.75 + Math.random() * 0.65),
+                scale: 0.75 + Math.random() * 0.45,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 1
+            });
+        }
+
+        // Всплеск искорок и сердечек при касании
+        function spawnTouchBurst(x, y, addStar = true) {
+            const colors = ['#ffe29f', '#ffa99f', '#ff85a2', '#ffffff', '#b8e1ff'];
+            for (let i = 0; i < 16; i++) {
+                const angle = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+                const speed = 1.2 + Math.random() * 3.2;
+                state.clickParticles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 0.5,
+                    size: 2.2 + Math.random() * 3.2,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 1.0,
+                    decay: 0.016 + Math.random() * 0.012,
+                    isHeart: i % 4 === 0
+                });
+            }
+
+            if (addStar && y < height * 0.72) {
+                state.interactiveStars.push({
+                    x,
+                    y,
+                    r: 3.2 + Math.random() * 2.2,
+                    phase: Math.random() * Math.PI * 2,
+                    born: performance.now()
+                });
+                if (state.interactiveStars.length > 45) {
+                    state.interactiveStars.shift();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. ОТРИСОВКА ЭЛЕМЕНТОВ СЦЕНЫ
+         * ============================================================================
+         */
+
+        // Отрисовка сердечка
+        function drawHeart(x, y, size, color, alpha = 1) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(size / 10, size / 10);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, 3);
+            ctx.bezierCurveTo(0, 0, -5, -3, -8, 1);
+            ctx.bezierCurveTo(-11, 5, -5, 10, 0, 14);
+            ctx.bezierCurveTo(5, 10, 11, 5, 8, 1);
+            ctx.bezierCurveTo(5, -3, 0, 0, 0, 3);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Небо с плавным изменением палитры по ходу сюжета
+        function drawSky(t) {
+            const grad = ctx.createLinearGradient(0, 0, 0, height * 0.78);
+            // Тёплый магический переход от глубокого индиго к сияющему закатно-звёздному небу
+            const warmth = clamp((t - 15) / 25, 0, 1);
+            grad.addColorStop(0, '#090b22');
+            grad.addColorStop(0.45, warmth > 0.5 ? '#1f1947' : '#161b45');
+            grad.addColorStop(0.82, warmth > 0.5 ? '#4a2559' : '#2e2761');
+            grad.addColorStop(1, warmth > 0.5 ? '#8f4768' : '#523b78');
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Мягкое северное/звёздное сияние
+            const auroraGrad = ctx.createRadialGradient(
+                width * 0.5, height * 0.35, 10,
+                width * 0.5, height * 0.35, Math.max(width, height) * 0.65
+            );
+            auroraGrad.addColorStop(0, 'rgba(255, 184, 140, 0.14)');
+            auroraGrad.addColorStop(0.5, 'rgba(155, 114, 207, 0.08)');
+            auroraGrad.addColorStop(1, 'rgba(15, 18, 48, 0)');
+            ctx.fillStyle = auroraGrad;
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        // Луна и её отражение
+        function drawMoon(timeSec) {
+            const isPortrait = height > width;
+            const moonX = isPortrait ? width * 0.76 : width * 0.8;
+            const moonY = isPortrait ? height * 0.17 : height * 0.2;
+            const moonR = Math.min(width, height) * 0.065;
+
+            // Ореол луны
+            const halo = ctx.createRadialGradient(moonX, moonY, moonR * 0.5, moonX, moonY, moonR * 4.2);
+            halo.addColorStop(0, 'rgba(255, 244, 214, 0.42)');
+            halo.addColorStop(0.4, 'rgba(255, 214, 165, 0.14)');
+            halo.addColorStop(1, 'rgba(255, 214, 165, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, moonR * 4.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Диск луны
+            ctx.save();
+            ctx.shadowColor = '#ffe8b3';
+            ctx.shadowBlur = 24;
+            ctx.fillStyle = '#fff8e7';
+            ctx.beginPath();
+            ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            return { moonX, moonY, moonR };
+        }
+
+        // Отрисовка фоновых и интерактивных звёзд
+        function drawStars(timeSec) {
+            // Фоновые звёзды
+            for (const s of state.bgStars) {
+                const twinkle = 0.45 + 0.55 * Math.sin(timeSec * s.speed + s.phase);
+                ctx.fillStyle = `hsla(${s.hue}, 90%, 92%, ${twinkle * 0.85})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Интерактивные звёзды, зажжённые пользователем
+            for (const st of state.interactiveStars) {
+                const pulse = 0.8 + 0.25 * Math.sin(timeSec * 3.5 + st.phase);
+                ctx.save();
+                ctx.translate(st.x, st.y);
+                ctx.shadowColor = '#ffd180';
+                ctx.shadowBlur = 14;
+                ctx.fillStyle = '#fff5d6';
+
+                // 4-лучевая звёздочка
+                const rOuter = st.r * 2.4 * pulse;
+                const rInner = st.r * 0.55;
+                ctx.beginPath();
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i * Math.PI) / 4;
+                    const r = i % 2 === 0 ? rOuter : rInner;
+                    const px = Math.cos(angle) * r;
+                    const py = Math.sin(angle) * r;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Озеро и холмы (параллакс-пейзаж)
+        function drawLandscape(timeSec, moonX) {
+            const waterY = height * 0.72;
+
+            // Дальние горы
+            ctx.fillStyle = '#19183b';
+            ctx.beginPath();
+            ctx.moveTo(0, waterY);
+            for (let x = 0; x <= width; x += 20) {
+                const h = Math.sin(x * 0.0045) * 38 + Math.cos(x * 0.011) * 18 + 55;
+                ctx.lineTo(x, waterY - h);
+            }
+            ctx.lineTo(width, waterY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Зеркальная гладь озера
+            const waterGrad = ctx.createLinearGradient(0, waterY, 0, height);
+            waterGrad.addColorStop(0, '#181a42');
+            waterGrad.addColorStop(0.5, '#111333');
+            waterGrad.addColorStop(1, '#090a1f');
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(0, waterY, width, height - waterY);
+
+            // Лунная дорожка на воде
+            for (let i = 0; i < 14; i++) {
+                const ry = waterY + 8 + i * ((height - waterY) / 15);
+                const wave = Math.sin(timeSec * 2.2 + i * 0.9) * (12 + i * 1.4);
+                const rw = 26 + i * 4.5;
+                ctx.fillStyle = `rgba(255, 232, 185, ${0.22 - i * 0.012})`;
+                ctx.beginPath();
+                ctx.ellipse(moonX + wave, ry, rw, 2.2, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Передний уютный холм (травяной берег, где сидят персонажи)
+            const hillTopY = height * 0.76;
+            const hillGrad = ctx.createLinearGradient(0, hillTopY - 20, 0, height);
+            hillGrad.addColorStop(0, '#141736');
+            hillGrad.addColorStop(1, '#08091a');
+            ctx.fillStyle = hillGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            ctx.lineTo(0, hillTopY + 18);
+            ctx.quadraticCurveTo(width * 0.5, hillTopY - 26, width, hillTopY + 18);
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            // Маленькие травинки и светящиеся цветы на холме
+            ctx.strokeStyle = 'rgba(130, 145, 210, 0.25)';
+            ctx.lineWidth = 1.5;
+            for (let i = 1; i < 18; i++) {
+                const gx = (width / 18) * i;
+                const progress = i / 18;
+                const gy = hillTopY + 18 - 44 * progress * (1 - progress) * 2;
+                const sway = Math.sin(timeSec * 1.8 + i) * 4;
+                ctx.beginPath();
+                ctx.moveTo(gx, gy + 4);
+                ctx.quadraticCurveTo(gx + sway, gy - 6, gx + sway * 1.4, gy - 12);
+                ctx.stroke();
+            }
+        }
+
+        /**
+         * Отрисовка милого пушистого звёздного котика
+         * @param {number} x - центр X
+         * @param {number} y - низ лапок Y
+         * @param {number} scale - масштаб
+         * @param {string} bodyColor - цвет шерстки
+         * @param {string} accentColor - цвет ушек/щёчек/шарфика
+         * @param {number} dir - направление взгляда (1 вправо, -1 влево)
+         * @param {number} timeSec - время для анимации дыхания и хвоста
+         * @param {boolean} isHappy - прищуренные от счастья глазки
+         */
+        function drawCuteCat(x, y, scale, bodyColor, accentColor, dir, timeSec, isHappy = false) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            const breathe = Math.sin(timeSec * 3.2) * 1.8;
+            const tailWag = Math.sin(timeSec * 2.8 + (dir > 0 ? 0 : 1.5)) * 0.25;
+
+            // Мягкое свечение вокруг персонажа
+            const glow = ctx.createRadialGradient(0, -24, 4, 0, -24, 48);
+            glow.addColorStop(0, 'rgba(255, 226, 170, 0.22)');
+            glow.addColorStop(1, 'rgba(255, 226, 170, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, -24, 48, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Пушистый хвост
+            ctx.save();
+            ctx.translate(-dir * 12, -10);
+            ctx.rotate(tailWag);
+            ctx.strokeStyle = bodyColor;
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(-dir * 22, -12, -dir * 18, -32);
+            ctx.stroke();
+            ctx.restore();
+
+            // Тельце
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.ellipse(0, -16 + breathe * 0.4, 16, 18 - breathe * 0.3, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Уютный шарфик
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 5.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-12, -28 + breathe * 0.5);
+            ctx.quadraticCurveTo(0, -24 + breathe * 0.5, 12, -28 + breathe * 0.5);
+            ctx.stroke();
+            // Кончик шарфика развевается на ветру
+            const scarfWave = Math.sin(timeSec * 4.5) * 3;
+            ctx.beginPath();
+            ctx.moveTo(-dir * 8, -27 + breathe * 0.5);
+            ctx.quadraticCurveTo(-dir * 18, -22 + scarfWave, -dir * 22, -15 + scarfWave);
+            ctx.stroke();
+
+            // Голова
+            const headY = -38 + breathe * 0.7;
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.ellipse(0, headY, 19, 16, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ушки
+            const drawEar = (side) => {
+                ctx.fillStyle = bodyColor;
+                ctx.beginPath();
+                ctx.moveTo(side * 6, headY - 11);
+                ctx.lineTo(side * 17, headY - 25);
+                ctx.lineTo(side * 18, headY - 7);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = accentColor;
+                ctx.beginPath();
+                ctx.moveTo(side * 8, headY - 12);
+                ctx.lineTo(side * 15, headY - 21);
+                ctx.lineTo(side * 15, headY - 9);
+                ctx.closePath();
+                ctx.fill();
+            };
+            drawEar(-1);
+            drawEar(1);
+
+            // Мордочка (смещена в сторону взгляда)
+            const faceX = dir * 3;
+
+            // Румянец на щёчках
+            ctx.fillStyle = 'rgba(255, 138, 165, 0.55)';
+            ctx.beginPath();
+            ctx.ellipse(faceX - 9, headY + 3, 3.8, 2.2, 0, 0, Math.PI * 2);
+            ctx.ellipse(faceX + 9, headY + 3, 3.8, 2.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Глазки
+            ctx.strokeStyle = '#231942';
+            ctx.fillStyle = '#231942';
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+
+            if (isHappy) {
+                // Счастливые дуги ^_^
+                ctx.beginPath();
+                ctx.arc(faceX - 6.5, headY - 1, 3.2, Math.PI * 1.1, Math.PI * 1.9);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(faceX + 6.5, headY - 1, 3.2, Math.PI * 1.1, Math.PI * 1.9);
+                ctx.stroke();
+            } else {
+                // Большие блестящие глазки
+                ctx.beginPath();
+                ctx.arc(faceX - 6.5, headY - 1, 2.7, 0, Math.PI * 2);
+                ctx.arc(faceX + 6.5, headY - 1, 2.7, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Блики в глазах
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(faceX - 7.3, headY - 2, 1.0, 0, Math.PI * 2);
+                ctx.arc(faceX + 5.7, headY - 2, 1.0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Маленький носик и ротик
+            ctx.fillStyle = '#ff8fab';
+            ctx.beginPath();
+            ctx.arc(faceX, headY + 2.5, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // Отрисовка небесных фонариков
+        function drawLanterns(timeSec) {
+            for (let i = state.lanterns.length - 1; i >= 0; i--) {
+                const l = state.lanterns[i];
+                l.x += l.vx + Math.sin(timeSec * 1.5 + l.phase) * 0.35;
+                l.y += l.vy;
+
+                if (l.y < -60) {
+                    state.lanterns.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.translate(l.x, l.y);
+                ctx.scale(l.scale, l.scale);
+
+                // Тёплое сияние вокруг фонарика
+                const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 38);
+                glow.addColorStop(0, 'rgba(255, 200, 110, 0.55)');
+                glow.addColorStop(0.5, 'rgba(255, 130, 80, 0.2)');
+                glow.addColorStop(1, 'rgba(255, 130, 80, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, 38, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Корпус фонарика
+                const bodyGrad = ctx.createLinearGradient(0, -14, 0, 14);
+                bodyGrad.addColorStop(0, '#ff9e6d');
+                bodyGrad.addColorStop(0.5, '#ffd180');
+                bodyGrad.addColorStop(1, '#fff6cc');
+                ctx.fillStyle = bodyGrad;
+
+                ctx.beginPath();
+                ctx.moveTo(-9, -13);
+                ctx.lineTo(9, -13);
+                ctx.lineTo(6, 12);
+                ctx.lineTo(-6, 12);
+                ctx.closePath();
+                ctx.fill();
+
+                // Огонёк снизу
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, 10, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // Отрисовка созвездия Сердца и сияющего имени «НИКА» в кульминации
+        function drawConstellationAndName(timeSec, sceneElapsed) {
+            // Прогресс появления сердца (начинается с 30-й секунды)
+            const heartProgress = clamp((sceneElapsed - 30) / 5.5, 0, 1);
+            if (heartProgress <= 0) return;
+
+            const isPortrait = height > width;
+            const cx = width * 0.5;
+            const cy = isPortrait ? height * 0.36 : height * 0.34;
+            const heartScale = Math.min(width, height) * (isPortrait ? 0.0155 : 0.0145);
+
+            const pts = buildHeartPoints(cx, cy, heartScale);
+            const visibleCount = Math.floor(pts.length * easeInOutCubic(heartProgress));
+
+            ctx.save();
+
+            // Соединяющие светящиеся линии созвездия
+            if (visibleCount > 1) {
+                ctx.strokeStyle = `rgba(255, 214, 153, ${0.45 * heartProgress})`;
+                ctx.lineWidth = 1.6;
+                ctx.shadowColor = '#ffb703';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                for (let i = 0; i < visibleCount; i++) {
+                    if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
+                    else ctx.lineTo(pts[i].x, pts[i].y);
+                }
+                if (heartProgress >= 0.98) {
+                    ctx.closePath();
+                }
+                ctx.stroke();
+            }
+
+            // Звёзды в вершинах сердца
+            for (let i = 0; i < visibleCount; i++) {
+                const p = pts[i];
+                const twinkle = 0.75 + 0.3 * Math.sin(timeSec * 4 + p.phase);
+                ctx.fillStyle = '#fff8e7';
+                ctx.shadowColor = '#ff9ebb';
+                ctx.shadowBlur = 14;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * twinkle, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Появление имени «НИКА» внутри сияющего сердца (с 38.5 секунды)
+            const nameAlpha = clamp((sceneElapsed - 38.5) / 2.5, 0, 1);
+            if (nameAlpha > 0) {
+                const pulseScale = 1 + Math.sin(timeSec * 2.4) * 0.025;
+                ctx.translate(cx, cy + heartScale * 1.2);
+                ctx.scale(pulseScale, pulseScale);
+                ctx.globalAlpha = easeInOutCubic(nameAlpha);
+
+                // Мягкое розово-золотое облако свечения за именем
+                const textGlow = ctx.createRadialGradient(0, 0, 5, 0, 0, heartScale * 13);
+                textGlow.addColorStop(0, 'rgba(255, 165, 185, 0.35)');
+                textGlow.addColorStop(1, 'rgba(255, 165, 185, 0)');
+                ctx.fillStyle = textGlow;
+                ctx.beginPath();
+                ctx.arc(0, 0, heartScale * 13, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Надпись НИКА
+                const fontSize = Math.round(Math.min(width, height) * (isPortrait ? 0.115 : 0.095));
+                ctx.font = `700 ${fontSize}px 'Caveat', cursive`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                ctx.shadowColor = '#ff758f';
+                ctx.shadowBlur = 24;
+                ctx.fillStyle = '#fffdf7';
+                ctx.fillText('Ника', 0, -4);
+
+                // Маленькая корона / звёздочка над именем
+                const crownY = -fontSize * 0.62;
+                ctx.fillStyle = '#ffd166';
+                ctx.shadowColor = '#ffd166';
+                ctx.shadowBlur = 15;
+                ctx.font = `${Math.round(fontSize * 0.38)}px sans-serif`;
+                ctx.fillText('✦ ✨ ✦', 0, crownY);
+            }
+
+            ctx.restore();
+        }
+
+        // Отрисовка частиц (светлячки, падающие звёзды, лепестки, всплески)
+        function drawParticles(timeSec) {
+            // Светлячки
+            for (const f of state.fireflies) {
+                f.x += f.vx + Math.sin(timeSec + f.phase) * 0.25;
+                f.y += f.vy + Math.cos(timeSec * 0.8 + f.phase) * 0.2;
+                if (f.x < 0) f.x = width;
+                if (f.x > width) f.x = 0;
+                if (f.y < height * 0.4) f.y = height * 0.88;
+                if (f.y > height * 0.92) f.y = height * 0.45;
+
+                const alpha = 0.35 + 0.65 * Math.sin(timeSec * 2.5 + f.phase);
+                ctx.save();
+                ctx.fillStyle = `rgba(255, 232, 133, ${alpha})`;
+                ctx.shadowColor = '#ffd166';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Нежные падающие лепестки/снежинки
+            for (const p of state.petals) {
+                p.y += p.speedY;
+                p.x += Math.sin(timeSec * 1.4 + p.phase) * p.swayAmp;
+                p.rot += 0.015;
+                if (p.y > height) {
+                    p.y = -10;
+                    p.x = Math.random() * width;
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = 'rgba(255, 214, 224, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Падающие звёзды
+            for (let i = state.shootingStars.length - 1; i >= 0; i--) {
+                const s = state.shootingStars[i];
+                s.x += s.vx;
+                s.y += s.vy;
+                s.life -= 0.018;
+                if (s.life <= 0) {
+                    state.shootingStars.splice(i, 1);
+                    continue;
+                }
+                const grad = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 8, s.y - s.vy * 8);
+                grad.addColorStop(0, `rgba(255, 250, 230, ${s.life})`);
+                grad.addColorStop(1, 'rgba(255, 250, 230, 0)');
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.moveTo(s.x, s.y);
+                ctx.lineTo(s.x - s.vx * 8, s.y - s.vy * 8);
+                ctx.stroke();
+            }
+
+            // Искорки и сердечки от прикосновений
+            for (let i = state.clickParticles.length - 1; i >= 0; i--) {
+                const cp = state.clickParticles[i];
+                cp.x += cp.vx;
+                cp.y += cp.vy;
+                cp.vy += 0.02; // лёгкая гравитация
+                cp.life -= cp.decay;
+                if (cp.life <= 0) {
+                    state.clickParticles.splice(i, 1);
+                    continue;
+                }
+
+                if (cp.isHeart) {
+                    drawHeart(cp.x, cp.y, cp.size * 2.2, cp.color, cp.life);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = cp.life;
+                    ctx.fillStyle = cp.color;
+                    ctx.shadowColor = cp.color;
+                    ctx.shadowBlur = 8;
+                    ctx.beginPath();
+                    ctx.arc(cp.x, cp.y, cp.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 4. УПРАВЛЕНИЕ СЮЖЕТОМ И ГЛАВНЫЙ ЦИКЛ АНИМАЦИИ
+         * ============================================================================
+         */
+        let lastLanternAutoTime = 0;
+        let lastShootingStarTime = 0;
+
+        function updateStoryUI(elapsed) {
+            // Определяем текущую сцену
+            let activeSceneObj = SCENES[SCENES.length - 1];
+            for (const sc of SCENES) {
+                if (elapsed >= sc.start && elapsed < sc.end) {
+                    activeSceneObj = sc;
+                    break;
+                }
+            }
+
+            if (state.currentScene !== activeSceneObj.id) {
+                state.currentScene = activeSceneObj.id;
+                audio.playSceneTransition();
+
+                // Обновляем точки прогресса
+                dots.forEach((d, idx) => {
+                    d.classList.toggle('active', idx === state.currentScene);
+                });
+
+                // Финальные кнопки
+                if (state.currentScene === 4) {
+                    replayControls.classList.add('visible');
+                    hintPill.classList.remove('visible');
+                } else {
+                    replayControls.classList.remove('visible');
+                }
+            }
+
+            // Плавное обновление субтитров
+            if (state.lastSubtitle !== activeSceneObj.subtitle) {
+                state.lastSubtitle = activeSceneObj.subtitle;
+                subtitleBox.classList.remove('visible');
+                setTimeout(() => {
+                    subtitleBox.textContent = activeSceneObj.subtitle;
+                    subtitleBox.classList.add('visible');
+                }, 260);
+            }
+
+            // Подсказки интерактивности
+            if (activeSceneObj.hint && state.currentScene < 4) {
+                hintPill.textContent = activeSceneObj.hint;
+                hintPill.classList.add('visible');
+            } else {
+                hintPill.classList.remove('visible');
+            }
+        }
+
+        function animate(now) {
+            const timeSec = now * 0.001;
+
+            // Если мультик ещё не запущен, показываем красивый живой фон за стартовым экраном
+            const elapsed = state.started ? (now - state.startTime) * 0.001 : 0;
+            state.elapsed = elapsed;
+
+            if (state.started) {
+                updateStoryUI(elapsed);
+            }
+
+            // Периодические падающие звёзды
+            if (timeSec - lastShootingStarTime > 4.2) {
+                lastShootingStarTime = timeSec;
+                spawnShootingStar();
+            }
+
+            // Автоматический запуск фонариков в сцене 2 и финале
+            if (state.started && ((elapsed > 20 && elapsed < 31) || elapsed > 39)) {
+                if (timeSec - lastLanternAutoTime > 1.35) {
+                    lastLanternAutoTime = timeSec;
+                    spawnLantern(
+                        width * (0.25 + Math.random() * 0.5),
+                        height * 0.72
+                    );
+                }
+            }
+
+            // 1. Небо и луна
+            drawSky(elapsed);
+            const { moonX } = drawMoon(timeSec);
+
+            // 2. Звёзды
+            drawStars(timeSec);
+
+            // 3. Созвездие сердца и имя «Ника»
+            if (state.started) {
+                drawConstellationAndName(timeSec, elapsed);
+            }
+
+            // 4. Небесные фонарики
+            drawLanterns(timeSec);
+
+            // 5. Горы, озеро и холм
+            drawLandscape(timeSec, moonX);
+
+            // 6. Анимация двух милых котиков на холме
+            const hillCenterY = height * 0.76 - 2;
+            const catScale = clamp(Math.min(width, height) / 480, 0.85, 1.35);
+
+            // Движение котиков навстречу друг другу в сцене 1 (с 9.5 до 20 сек)
+            const meetProgress = state.started
+                ? easeInOutCubic(clamp((elapsed - 8.5) / 10, 0, 1))
+                : 0;
+
+            const maxOffset = Math.min(width * 0.28, 170);
+            const minOffset = 26 * catScale;
+            const currentOffset = lerp(maxOffset, minOffset, meetProgress);
+
+            const isHappyCats = elapsed > 18.5;
+
+            // Левый котик (бело-кремовый с персиковым шарфиком)
+            drawCuteCat(
+                width * 0.5 - currentOffset,
+                hillCenterY,
+                catScale,
+                '#fff8eb',
+                '#ff9ebb',
+                1,
+                timeSec,
+                isHappyCats
+            );
+
+            // Правый котик (нежно-лавандовый/лунный с золотистым шарфиком)
+            drawCuteCat(
+                width * 0.5 + currentOffset,
+                hillCenterY,
+                catScale * 0.96,
+                '#e2dcff',
+                '#ffd166',
+                -1,
+                timeSec + 0.7,
+                isHappyCats
+            );
+
+            // Маленькое сердечко между котиками, когда они встретились
+            if (isHappyCats) {
+                const heartFloat = Math.sin(timeSec * 3) * 5;
+                const heartPulse = 1 + Math.sin(timeSec * 4.5) * 0.15;
+                drawHeart(
+                    width * 0.5,
+                    hillCenterY - 58 * catScale + heartFloat,
+                    11 * catScale * heartPulse,
+                    '#ff758f',
+                    0.92
+                );
+            }
+
+            // 7. Светлячки, лепестки и интерактивные искорки
+            drawParticles(timeSec);
+
+            requestAnimationFrame(animate);
+        }
+
+        /**
+         * ============================================================================
+         * 5. СОБЫТИЯ И ИНТЕРАКТИВНОСТЬ (ПК, Android, iPhone)
+         * ============================================================================
+         */
+        function startCartoon() {
+            audio.startMusic();
+            audio.playSceneTransition();
+
+            startScreen.classList.add('hidden');
+            sceneDotsContainer.classList.add('visible');
+
+            state.started = true;
+            state.startTime = performance.now();
+            state.currentScene = -1;
+            state.lastSubtitle = '';
+            replayControls.classList.remove('visible');
+
+            // Стартовый салют из звёздочек
+            spawnTouchBurst(width * 0.5, height * 0.35, false);
+            spawnShootingStar();
+        }
+
+        startBtn.addEventListener('click', startCartoon);
+
+        replayBtn.addEventListener('click', () => {
+            state.startTime = performance.now();
+            state.currentScene = -1;
+            state.lastSubtitle = '';
+            replayControls.classList.remove('visible');
+            audio.playSceneTransition();
+            spawnTouchBurst(width * 0.5, height * 0.4, false);
+        });
+
+        lanternBtn.addEventListener('click', () => {
+            audio.playSparkleChime(0.3);
+            for (let i = 0; i < 3; i++) {
+                spawnLantern(
+                    width * (0.3 + Math.random() * 0.4),
+                    height * 0.74
+                );
+            }
+        });
+
+        soundToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            audio.init();
+            const muted = audio.toggleMute();
+            soundIconOn.style.display = muted ? 'none' : 'block';
+            soundIconOff.style.display = muted ? 'block' : 'none';
+        });
+
+        // Интерактивные клики/тапы по экрану для создания звёзд, фонариков и искорок
+        canvas.addEventListener('pointerdown', (e) => {
+            const x = e.clientX;
+            const y = e.clientY;
+            state.pointerX = x;
+            state.pointerY = y;
+
+            if (!state.started) return;
+
+            audio.playSparkleChime(y / height);
+            spawnTouchBurst(x, y, true);
+
+            // В сцене фонариков или финале касание также запускает небесный фонарик
+            if (state.currentScene === 2 || state.currentScene === 4) {
+                spawnLantern(x, Math.max(y, height * 0.55));
+            }
+        });
+
+        // Инициализация при загрузке
+        resizeCanvas();
+        initAmbientEntities();
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
